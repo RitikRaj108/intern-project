@@ -1,0 +1,82 @@
+[33m5cb77c50[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m)[m popup ui changed
+[33m506fef4f[m going further
+[33m2bfd631b[m teacher all pages ui changed
+[33m96098aba[m login register, teacher UI upgraded
+[33m1cde975c[m Removed node_modules
+[33m0270846b[m Some fix
+[33mff732141[m add nestjs cli for render build
+[33m8702000a[m Fixed an issue in middeware
+[33m77bbde3d[m Fixed warning thing in notices
+[33m00dcfa62[m Add more options while sending a circular
+[33m3267acee[m Added toast.promise loading toast while sending reminder
+[33m121d98e5[m Fixed something in forms table
+[33m20946489[m Build missing forms table
+[33m5db56969[m Improved UI of QPT tables
+[33mb3883d54[m Fixing bulk schedule
+[33m7b8f57c0[m Added backend logic foe QPT
+[33me15617d6[m Build UI for question paper tracking
+[33m7208c140[m Some improvement in school table
+[33mb37968bf[m Added manage tab in admin cms
+[33m3814eb46[m Added testing simulator for subject coordinator sending circular
+[33m96a32c15[m Fixed bugs in Question paper tracking in mobile app
+[33mf42fcd54[m Created exam center and schedular tabs in admin cms
+[33m30838e3c[m Added exam centers tab in admin panel
+[33m011a8583[m Before adding question paper tracking and an additional tab in admin for changing role
+[33mcedfdcc1[m Added /auth/refresh in dashboard page
+[33m5be1c06d[m Added page protection in middleware too
+[33mb58626e8[m Prevent memory leaks by using gcTime
+[33m5d6d0fe3[m Fixed layout issues in users page
+[33m18ec6755[m Changed users page layout
+[33mbf80ccd2[m Added stress testing for circulars
+[33maebaed89[m Added subject and class group option in admin login
+[33me911be19[m Fixed 403 error for assistant form6 fetching
+[33m1b10ccf4[m Fixed bug in refresh token
+[33m1017f7b4[m Create a many to many relationship between circulars and schools
+[33mdd983fa7[m Fixed duplicate circulars getting created on selecting large number of schools in circulars
+[33mcd7a2449[m Added two new roles subject_coordinator and assistant
+[33mc7bd2d21[m Before adding subject_coordinator and assistant in admin cms
+[33m454c9375[m Fixed bug in refresh Token user was getting logged out on expiry of accessToken instead of  expiry of refreshToken
+[33mb9bb039d[m Removed ClientHydrate component
+[33m8ad9976c[m Fixed a bug in forcedLogOut
+[33m2c9f91af[m auth: validate session on app hydration
+[33ma8d8e270[m Built a secure auth flow using cookies
+[33mbc03b01e[m fix(auth): show proper error when non-admin accesses admin portal
+[33m461e3bb8[m Added refresh token mechanism
+[33mb6efd59e[m Added copy email button in userDetails
+[33m176d2b0d[m refactor: optimize server-side filtering with cached pagination for tasks, notices, and helpdesk
+[33m3819cf03[m Fetch only the schools belonging to the selected district for the school dropdown
+[33m7b7a4999[m Made some UI fixes
+[33m3f7775b6[m Fixed bug in delete event logic and made a seperate component for deleteEventButton
+[33md011f996[m Fixed bug in auth service in backend added phone validation
+[33m00ed55ff[m refactor(layout): convert protected layouts to server components because security or protection should be on server side only
+[33mf89eb35d[m before fixing some Ui issues
+[33m4474c877[m everything is done except the registration login logic that user first register, login, profile complete then approval
+[33m5a29acaa[m attendence of nbse officer added
+[33m08985bb6[m everything is okay , just doing final garnish
+[33mcc2bdd86[m all things completed but checking all things left
+[33m5e80c295[m key added
+[33mb9775846[m geo fencing manual added
+[33m495c463c[m regular and compartment exam paper done
+[33m42e5e593[m question paper tracking regular exam data added feature
+[33m3ce13086[m form 6 submission added
+[33mf4e9c435[m secure tracking with camera feature upload and showing in the cms done with location on the map and with timing
+[33m25659e51[m Fixed a bug regarding profilePicture not getting set in local storage on login
+[33me270e733[m Removed web.p from file type in file upload
+[33mdc8ad034[m feat(profile): add profile photo upload with progress and validation
+[33m4b5de056[m Improved dashboard
+[33m9a0a180d[m Improved header of the cms
+[33m551db431[m Paper checking or setting logic almost done
+[33m187b398c[m Integrated prefetchQuery and prefetchInfiniteQuery for better UX
+[33m4d4be95f[m Build UI for paper cheker / setter page
+[33mad6888b4[m paper checking remains
+[33m2c2fae65[m Integrated useInfiniteQuery hook for pagination
+[33m1dfea901[m Improved UI and fixed bugs
+[33m0587aae5[m Added rate limiting and fixed UI bugs
+[33mdf7d006a[m Form 6 page remaining
+[33m1cdd0ce4[m Fixes UI bugs
+[33m5df12eac[m Improved UI and added dark theme
+[33m6e8a9732[m Improved UI a lot
+[33m93ba76d7[m Almost completed
+[33m716082d7[m Fix admin-cms gitlink and add as normal folder
+[33ma12fcddc[m Update admin-cms submodule
+[33md6121ec3[m first commit

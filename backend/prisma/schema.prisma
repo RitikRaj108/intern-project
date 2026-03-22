@@ -1,0 +1,894 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// generator erd {
+//   provider = "prisma-erd-generator"
+//   output   = "./erd.svg"
+// }
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  SEBA_OFFICER
+  HEADMASTER
+  TEACHER
+  CENTER_SUPERINTENDENT
+  SUBJECT_COORDINATOR // CMS-only: limited access to specific tabs
+  ASSISTANT // CMS-only: limited access to specific tabs
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  SUSPICIOUS
+}
+
+// Exam Types for Question Paper Tracking
+enum ExamType {
+  REGULAR // Regular exam schedule
+  COMPARTMENTAL // Compartmental/Supplementary exams
+}
+
+// Event Types - includes both old (legacy) and new 5-step tracking
+enum EventType {
+  // Legacy values (for existing data - DO NOT REMOVE)
+  PICKUP
+  TRANSIT
+  FINAL
+  // New 5-Step Tracking for Exam Papers
+  PICKUP_POLICE_STATION // Step 1: Pickup from Police Station
+  ARRIVAL_EXAM_CENTER // Step 2: Arrival at Exam Center
+  OPENING_SEAL // Step 3: Opening Seal
+  SEALING_ANSWER_SHEETS // Step 4: Sealing Answer Sheets
+  SUBMISSION_POST_OFFICE // Step 5: Submission at Post Office
+}
+
+// Paper Setter Selection Status
+enum SelectionStatus {
+  INVITED
+  ACCEPTED
+}
+
+// Form Submission Status
+enum FormSubmissionStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum FacultyType {
+  TEACHING
+  NON_TEACHING
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum NoticeType {
+  GENERAL
+  PAPER_SETTER
+  PAPER_CHECKER
+  INVITATION
+  PUSH_NOTIFICATION
+}
+
+// School Event Types for various activities
+enum SchoolEventType {
+  MEETING
+  EXAM
+  HOLIDAY
+  SEMINAR
+  WORKSHOP
+  SPORTS
+  CULTURAL
+  OTHER
+}
+
+model User {
+  id                String   @id @default(uuid()) @db.Uuid
+  name              String   @db.VarChar(255)
+  email             String?  @unique @db.VarChar(255)
+  password          String   @db.VarChar(255)
+  phone             String   @unique @db.VarChar(50)
+  role              UserRole @default(SEBA_OFFICER)
+  gender            Gender?
+  profile_image_url String?  @db.Text
+  device_id         String?  @db.VarChar(255)
+  is_active         Boolean  @default(true)
+  created_at        DateTime @default(now()) @db.Timestamp()
+
+  // for notifications
+  push_token    String?           @db.Text
+  notifications NotificationLog[]
+
+  tasks             Task[] // ONLY for SEBA_OFFICER
+  faculty           Faculty? // ONLY for HEADMASTER / TEACHER
+  created_events    Event[]           @relation("EventCreator")
+  event_invitations EventInvitation[]
+  created_notices   Notice[]          @relation("NoticeCreator")
+  created_circulars Circular[]        @relation("CircularCreator")
+  helpdesk_tickets  Helpdesk[]
+
+  // Paper Setter Relations
+  paper_setter_selections PaperSetterSelection[] @relation("SelectedTeacher")
+  coordinator_selections  PaperSetterSelection[] @relation("Coordinator")
+  bank_details            BankDetails?
+  starred_by              UserStar[]             @relation("StarredUser")
+  starred_users           UserStar[]             @relation("StarringAdmin")
+
+  // Notice recipients (for targeted notices)
+  received_notices NoticeRecipient[]
+
+  // Exam Tracker Events submitted by Center Superintendents
+  tracker_submissions ExamTrackerEvent[] @relation("TrackerSubmitter")
+
+  // Subject Coordinator: which subject/class group they coordinate
+  // These are optionally set for SUBJECT_COORDINATOR role users
+  coordinator_subject     String? @db.VarChar(100) // e.g., "Mathematics", "English"
+  coordinator_class_group String? @db.VarChar(10) // e.g., "8-10" or "11-12"
+
+  agentCurrentLocation AgentCurrentLocation?
+
+  // Center Superintendent assignment (role layer, not a separate user type)
+  // Only for teachers/headmasters assigned as CS - controlled by is_center_superintendent flag and exam_center_assignment relation
+  is_center_superintendent Boolean @default(false)
+
+  // Exam Center where this user is assigned as Center Superintendent
+  exam_center_assignment ExamCenter? @relation("CenterSuperintendent")
+
+  // Exam Centers assigned by this admin
+  assigned_exam_centers ExamCenter[] @relation("AssignedByAdmin")
+
+  // Refresh tokens for token rotation
+  refresh_tokens     RefreshToken[]
+  facultyAttendances FacultyAttendance[]
+
+  @@map("users")
+}
+
+// model Account {
+//   id                String  @id @default(cuid())
+//   userId            Int
+//   type              String
+//   provider          String
+//   providerAccountId String
+//   refresh_token     String? @db.Text
+//   access_token      String? @db.Text
+//   expires_at        Int?
+//   token_type        String?
+//   scope             String?
+//   id_token          String? @db.Text
+//   session_state     String?
+//   user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+//   @@unique([provider, providerAccountId])
+//   @@index([userId], name: "account_userId_index")
+// }
+
+// model Session {
+//   id           String   @id @default(cuid())
+//   sessionToken String   @unique
+//   userId       Int
+//   expires      DateTime
+//   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+//   @@index([userId], name: "userId")
+// }
+
+// model VerificationToken {
+//     identifier String
+//     token      String   @unique
+//     expires    DateTime
+
+//     @@unique([identifier, token])
+// }
+
+/// Stores hashed refresh tokens for JWT token rotation.
+/// Each user can have multiple active refresh tokens (multi-device support).
+/// Tokens are automatically cleaned up on logout or expiration.
+model RefreshToken {
+  id         String   @id @default(uuid()) @db.Uuid
+  token_hash String   @db.VarChar(255) // SHA-256 hash of the refresh token
+  user_id    String   @db.Uuid
+  expires_at DateTime @db.Timestamp()
+  created_at DateTime @default(now()) @db.Timestamp()
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([token_hash])
+  @@map("refresh_tokens")
+}
+
+// Task entity for secure question paper delivery tracking.
+// Represents a delivery task assigned to a DELIVERY user.
+// SECURITY: Only assigned DELIVERY user can view/update events
+model Task {
+  id                   String     @id @default(uuid()) @db.Uuid
+  sealed_pack_code     String     @unique @db.VarChar(100)
+  source_location      String     @db.Text
+  destination_location String     @db.Text
+  assigned_user_id     String     @db.Uuid
+  start_time           DateTime   @db.Timestamp()
+  end_time             DateTime   @db.Timestamp()
+  status               TaskStatus @default(PENDING)
+  exam_type            ExamType   @default(REGULAR) // REGULAR or COMPARTMENTAL exam
+  is_double_shift      Boolean    @default(false) // Afternoon shift - skip PICKUP and ARRIVAL steps
+  shift_type           String?    @db.VarChar(20) // MORNING or AFTERNOON
+  expected_travel_time Int? // Expected travel time in minutes (for red flag detection)
+
+  // Location coordinates for geo-fence validation
+  pickup_latitude       Decimal? @db.Decimal(10, 7)
+  pickup_longitude      Decimal? @db.Decimal(10, 7)
+  destination_latitude  Decimal? @db.Decimal(10, 7)
+  destination_longitude Decimal? @db.Decimal(10, 7)
+  geofence_radius       Int      @default(100) // Radius in meters
+
+  created_at DateTime @default(now()) @db.Timestamp()
+
+  assigned_user         User                   @relation(fields: [assigned_user_id], references: [id], onDelete: Cascade)
+  events                TaskEvent[]
+  attendances           Attendance[]
+  agentCurrentLocations AgentCurrentLocation[]
+
+  @@index([assigned_user_id])
+  @@map("tasks")
+}
+
+// TaskEvent entity - IMMUTABLE EVIDENCE TABLE.
+// CRITICAL: Records MUST NEVER be updated or deleted.
+// This is a government-grade audit trail for legal evidence.
+model TaskEvent {
+  id               String    @id @default(uuid()) @db.Uuid
+  task_id          String    @db.Uuid
+  event_type       EventType
+  image_url        String    @db.Text
+  image_hash       String    @db.VarChar(64)
+  latitude         Decimal   @db.Decimal(10, 7)
+  longitude        Decimal   @db.Decimal(10, 7)
+  server_timestamp DateTime  @db.Timestamp()
+  created_at       DateTime  @default(now()) @db.Timestamp()
+
+  task Task @relation(fields: [task_id], references: [id], onDelete: Cascade)
+
+  @@unique([task_id, event_type])
+  @@index([task_id])
+  @@map("task_events")
+}
+
+// Attendance entity for NBSE officer attendance with geo-fencing.
+// Officers can mark attendance at pickup/destination locations.
+// Geo-fence validation ensures they are physically present at the location.
+model Attendance {
+  id         String @id @default(uuid()) @db.Uuid
+  task_id    String @db.Uuid
+  user_id    String @db.Uuid
+  image_url  String @db.Text
+  image_hash String @db.VarChar(64)
+
+  // Officer's actual GPS location when marking attendance
+  latitude  Decimal @db.Decimal(10, 7)
+  longitude Decimal @db.Decimal(10, 7)
+
+  // Geo-fence validation result
+  is_within_geofence   Boolean  @default(false)
+  distance_from_target Decimal? @db.Decimal(10, 2) // Distance in meters
+
+  // Location type: PICKUP or DESTINATION
+  location_type String @db.VarChar(20)
+
+  server_timestamp DateTime @db.Timestamp()
+  created_at       DateTime @default(now()) @db.Timestamp()
+
+  task Task @relation(fields: [task_id], references: [id], onDelete: Cascade)
+
+  @@unique([task_id, location_type]) // One attendance per location per task
+  @@index([task_id])
+  @@index([user_id])
+  @@map("attendances")
+}
+
+// Audit Log entity for tracking all sensitive actions.
+// IMMUTABILITY RULE: No UPDATE or DELETE operations on this table.
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  user_id     String?  @db.Uuid
+  action      String   @db.Text
+  entity_type String   @db.VarChar(100)
+  entity_id   String?  @db.Uuid
+  ip_address  String?  @db.VarChar(45)
+  created_at  DateTime @default(now()) @db.Timestamp()
+
+  @@index([user_id])
+  @@map("audit_logs")
+}
+
+model District {
+  id         String   @id @default(uuid()) @db.Uuid
+  name       String   @unique @db.VarChar(150)
+  state      String   @db.VarChar(100)
+  created_at DateTime @default(now())
+
+  schools   School[]
+  circulars Circular[]
+  events    Event[]
+}
+
+model School {
+  id                String   @id @default(uuid()) @db.Uuid
+  name              String   @db.VarChar(255)
+  registration_code String   @unique @db.VarChar(50)
+  district_id       String   @db.Uuid
+  created_at        DateTime @default(now())
+
+  district          District           @relation(fields: [district_id], references: [id], onDelete: Cascade)
+  faculties         Faculty[]
+  nonTeachingStaffs NonTeachingStaff[]
+  studentStrengths  StudentStrength[]
+  events            Event[]
+  notices           Notice[]
+  circulars         Circular[]
+  circularSchools   CircularSchool[] // Many-to-many: circulars targeting this school
+  formSubmissions   FormSubmission[]
+  trackerEvents     ExamTrackerEvent[]
+  examCenter        ExamCenter?
+
+  @@index([district_id])
+}
+
+model Faculty {
+  id                    String         @id @default(uuid()) @db.Uuid
+  user_id               String         @unique @db.Uuid
+  school_id             String         @db.Uuid
+  faculty_type          FacultyType
+  designation           String         @db.VarChar(150)
+  highest_qualification String         @db.VarChar(150)
+  years_of_experience   Int
+  approval_status       ApprovalStatus @default(PENDING)
+  approved_by           String?        @db.Uuid
+  is_profile_locked     Boolean        @default(false)
+  created_at            DateTime       @default(now())
+  updated_at            DateTime       @updatedAt
+
+  user   User   @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  school School @relation(fields: [school_id], references: [id], onDelete: Cascade)
+
+  teaching_assignments TeachingAssignment[]
+
+  @@index([school_id])
+}
+
+model TeachingAssignment {
+  id          String @id @default(uuid()) @db.Uuid
+  faculty_id  String @db.Uuid
+  class_level Int // e.g. 8, 9, 10, 11, 12
+  subject     String @db.VarChar(100)
+
+  faculty Faculty @relation(fields: [faculty_id], references: [id], onDelete: Cascade)
+
+  @@unique([faculty_id, class_level, subject])
+}
+
+model NonTeachingStaff {
+  id               String   @id @default(uuid()) @db.Uuid
+  school_id        String   @db.Uuid
+  full_name        String   @db.VarChar(255)
+  qualification    String   @db.VarChar(150)
+  nature_of_work   String   @db.VarChar(150)
+  years_of_service Int
+  phone            String   @db.VarChar(50)
+  created_at       DateTime @default(now())
+
+  school School @relation(fields: [school_id], references: [id], onDelete: Cascade)
+
+  @@index([school_id])
+}
+
+model StudentStrength {
+  id          String   @id @default(uuid()) @db.Uuid
+  school_id   String   @db.Uuid
+  class_level Int
+  boys        Int
+  girls       Int
+  sections    Int
+  created_at  DateTime @default(now())
+
+  school School @relation(fields: [school_id], references: [id], onDelete: Cascade)
+
+  @@unique([school_id, class_level])
+}
+
+// School/District Events (exam dates, holidays, etc.)
+model Event {
+  id                  String          @id @default(uuid()) @db.Uuid
+  title               String          @db.VarChar(255)
+  description         String?         @db.Text
+  event_date          DateTime        @db.Date
+  event_end_date      DateTime?       @db.Date // For multi-day events
+  event_time          String?         @db.VarChar(20) // e.g. "10:00 AM"
+  location            String?         @db.VarChar(255)
+  event_type          SchoolEventType @default(OTHER)
+  activity_type       String?         @db.VarChar(100) // e.g. "Seminar", "Training Program"
+  flyer_url           String?         @db.Text // Event flyer/poster image URL
+  male_participants   Int? // Number of male participants
+  female_participants Int? // Number of female participants
+  is_active           Boolean         @default(true)
+  school_id           String?         @db.Uuid
+  district_id         String?         @db.Uuid // For district-wide events
+  created_by          String?         @db.Uuid
+  created_at          DateTime        @default(now())
+  updated_at          DateTime        @default(now()) @updatedAt
+
+  school      School?           @relation(fields: [school_id], references: [id])
+  district    District?         @relation(fields: [district_id], references: [id])
+  creator     User?             @relation("EventCreator", fields: [created_by], references: [id])
+  invitations EventInvitation[]
+
+  @@index([school_id])
+  @@index([district_id])
+  @@index([event_type])
+  @@index([event_date])
+  @@map("events")
+}
+
+// Event Invitations - tracks who is invited and their response
+model EventInvitation {
+  id               String           @id @default(uuid()) @db.Uuid
+  event_id         String           @db.Uuid
+  user_id          String           @db.Uuid
+  status           InvitationStatus @default(PENDING)
+  rejection_reason String?          @db.Text
+  responded_at     DateTime?        @db.Timestamp
+  created_at       DateTime         @default(now()) @db.Timestamp
+
+  event Event @relation(fields: [event_id], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([event_id, user_id])
+  @@index([event_id])
+  @@index([user_id])
+  @@map("event_invitations")
+}
+
+// Official Notices from SEBA/Administration
+// CRITICAL CONSTRAINT: Notices can ONLY be created by ADMIN or SUPER_ADMIN users
+// The created_by field MUST reference a user with role ADMIN or SUPER_ADMIN
+model Notice {
+  id           String     @id @default(uuid()) @db.Uuid
+  title        String     @db.VarChar(255)
+  content      String     @db.Text
+  type         NoticeType @default(GENERAL) // General, Paper Setter, Paper Checker, Invitation, Push Notification
+  subject      String?    @db.VarChar(100) // For Paper Setter/Checker
+  venue        String?    @db.VarChar(255) // For Invitation
+  event_time   String?    @db.VarChar(20) // For Invitation (HH:MM format)
+  event_date   DateTime?  @db.Date // For Invitation
+  published_at DateTime   @default(now())
+  expires_at   DateTime?
+  is_active    Boolean    @default(true)
+  is_targeted  Boolean    @default(false) // True if notice is for specific users only
+  school_id    String?    @db.Uuid
+  created_by   String?    @db.Uuid
+  file_url     String?    @db.Text // Appwrite bucket URL for uploaded file
+  file_name    String?    @db.VarChar(255)
+  created_at   DateTime   @default(now())
+  updated_at   DateTime   @default(now()) @updatedAt
+
+  school     School?           @relation(fields: [school_id], references: [id])
+  creator    User?             @relation("NoticeCreator", fields: [created_by], references: [id])
+  recipients NoticeRecipient[]
+
+  @@index([school_id])
+  @@index([type])
+  @@index([is_targeted])
+  @@map("notices")
+}
+
+// Recipients for targeted notices (security: only listed users can see these notices)
+model NoticeRecipient {
+  id        String    @id @default(uuid()) @db.Uuid
+  notice_id String    @db.Uuid
+  user_id   String    @db.Uuid
+  is_read   Boolean   @default(false)
+  read_at   DateTime?
+
+  notice Notice @relation(fields: [notice_id], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([notice_id, user_id])
+  @@index([user_id])
+  @@map("notice_recipients")
+}
+
+// Official Circulars/Documents
+// CRITICAL CONSTRAINT: Circulars can ONLY be created by ADMIN or SUPER_ADMIN users
+// The created_by field MUST reference a user with role ADMIN or SUPER_ADMIN
+model Circular {
+  id             String    @id @default(uuid()) @db.Uuid
+  circular_no    String    @unique @db.VarChar(50)
+  title          String    @db.VarChar(255)
+  description    String?   @db.Text
+  file_url       String?   @db.Text
+  issued_by      String    @db.VarChar(150)
+  issued_date    DateTime  @db.Date
+  effective_date DateTime? @db.Date
+  is_active      Boolean   @default(true)
+  district_id    String?   @db.Uuid // For district-level circulars
+  school_id      String?   @db.Uuid // For school-level circulars
+  created_by     String?   @db.Uuid
+  target_subject String?   @db.VarChar(100) // When set (by Subject Coordinator or Admin), only teachers of this subject can see the circular
+  target_role    String?   @db.VarChar(20) // 'TEACHER' or 'HEADMASTER' — null means everyone
+  created_at     DateTime  @default(now())
+  updated_at     DateTime  @default(now()) @updatedAt
+
+  district        District?        @relation(fields: [district_id], references: [id])
+  school          School?          @relation(fields: [school_id], references: [id])
+  creator         User?            @relation("CircularCreator", fields: [created_by], references: [id])
+  targetedSchools CircularSchool[] // Many-to-many: schools this circular is targeted to
+
+  @@index([district_id])
+  @@index([school_id])
+  @@map("circulars")
+}
+
+// Many-to-many relationship between Circular and Schools
+// When admin selects multiple specific schools, entries are created here
+model CircularSchool {
+  circular_id String   @db.Uuid
+  school_id   String   @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamp()
+
+  circular Circular @relation(fields: [circular_id], references: [id], onDelete: Cascade)
+  school   School   @relation(fields: [school_id], references: [id], onDelete: Cascade)
+
+  @@id([circular_id, school_id])
+  @@index([school_id])
+  @@map("circular_schools")
+}
+
+// Helpdesk Tickets - User submitted issues/requests
+model Helpdesk {
+  id          String   @id @default(uuid()) @db.Uuid
+  user_id     String   @db.Uuid
+  full_name   String   @db.VarChar(255)
+  phone       String   @db.VarChar(50)
+  message     String   @db.Text
+  is_resolved Boolean  @default(false)
+  created_at  DateTime @default(now()) @db.Timestamp
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@map("helpdesk_tickets")
+}
+
+// Notification History (App ke andar dikhane ke liye)
+model NotificationLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  user_id    String   @db.Uuid
+  title      String   @db.VarChar(255)
+  body       String   @db.Text
+  type       String?  @db.VarChar(50) // e.g. TASK, PROFILE, NOTICE
+  is_read    Boolean  @default(false)
+  created_at DateTime @default(now()) @db.Timestamp()
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@map("notification_logs")
+}
+
+// Paper Setter Selection - Confidential teacher selection for exam papers
+model PaperSetterSelection {
+  id                 String          @id @default(uuid()) @db.Uuid
+  teacher_id         String          @db.Uuid
+  coordinator_id     String          @db.Uuid
+  subject            String          @db.VarChar(100)
+  class_level        Int // e.g., 10, 12
+  selection_type     String          @db.VarChar(50) // PAPER_SETTER or EXAMINER
+  status             SelectionStatus @default(INVITED)
+  official_order_url String?         @db.Text // PDF upload by coordinator
+  invitation_message String?         @db.Text
+  accepted_at        DateTime?       @db.Timestamp
+  created_at         DateTime        @default(now()) @db.Timestamp
+
+  teacher     User @relation("SelectedTeacher", fields: [teacher_id], references: [id], onDelete: Cascade)
+  coordinator User @relation("Coordinator", fields: [coordinator_id], references: [id], onDelete: Cascade)
+
+  @@unique([teacher_id, subject, class_level]) // One teacher per subject per class
+  @@index([teacher_id])
+  @@index([coordinator_id])
+  @@index([subject, class_level])
+  @@map("paper_setter_selections")
+}
+
+// Bank Details for Paper Setters (submitted after acceptance)
+model BankDetails {
+  id             String   @id @default(uuid()) @db.Uuid
+  user_id        String   @unique @db.Uuid
+  account_number String   @db.VarChar(30)
+  account_name   String   @db.VarChar(255)
+  ifsc_code      String   @db.VarChar(15)
+  bank_name      String   @db.VarChar(150)
+  branch_name    String?  @db.VarChar(150)
+  upi_id         String?  @db.VarChar(100)
+  created_at     DateTime @default(now()) @db.Timestamp
+  updated_at     DateTime @updatedAt
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("bank_details")
+}
+
+// User Stars - Admin bookmarks important users
+model UserStar {
+  id              String   @id @default(uuid()) @db.Uuid
+  admin_id        String   @db.Uuid
+  starred_user_id String   @db.Uuid
+  created_at      DateTime @default(now()) @db.Timestamp
+
+  admin        User @relation("StarringAdmin", fields: [admin_id], references: [id], onDelete: Cascade)
+  starred_user User @relation("StarredUser", fields: [starred_user_id], references: [id], onDelete: Cascade)
+
+  @@unique([admin_id, starred_user_id])
+  @@index([admin_id])
+  @@map("user_stars")
+}
+
+// Form Submissions - Track form 6A/6B/6C/6D submissions with approval
+model FormSubmission {
+  id               String               @id @default(uuid()) @db.Uuid
+  school_id        String               @db.Uuid
+  submitted_by     String               @db.Uuid
+  form_type        String               @db.VarChar(10) // 6A, 6B, 6C_LOWER, 6C_HIGHER, 6D
+  status           FormSubmissionStatus @default(DRAFT)
+  rejection_reason String?              @db.Text
+  approved_by      String?              @db.Uuid
+  submitted_at     DateTime?            @db.Timestamp
+  approved_at      DateTime?            @db.Timestamp
+  created_at       DateTime             @default(now()) @db.Timestamp
+
+  school School @relation(fields: [school_id], references: [id], onDelete: Cascade)
+
+  @@unique([school_id, form_type]) // One submission per form per school
+  @@index([school_id])
+  @@index([submitted_by])
+  @@map("form_submissions")
+}
+
+// Agent's current location for real-time tracking.
+// Upserted on every location update (one row per agent).
+model AgentCurrentLocation {
+  id         String   @id @default(uuid()) @db.Uuid
+  user_id    String   @unique @db.Uuid
+  task_id    String   @db.Uuid
+  latitude   Decimal  @db.Decimal(10, 7)
+  longitude  Decimal  @db.Decimal(10, 7)
+  accuracy   Float?
+  heading    Float?
+  speed      Float?
+  updated_at DateTime @default(now()) @db.Timestamp()
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  task Task @relation(fields: [task_id], references: [id], onDelete: Cascade)
+
+  @@index([task_id])
+  @@map("agent_current_locations")
+}
+
+// Agent location history for audit trail.
+// Only stored when required (e.g., last 15 mins of task).
+model AgentLocationHistory {
+  id          String   @id @default(uuid()) @db.Uuid
+  user_id     String   @db.Uuid
+  task_id     String   @db.Uuid
+  latitude    Decimal  @db.Decimal(10, 7)
+  longitude   Decimal  @db.Decimal(10, 7)
+  accuracy    Float?
+  heading     Float?
+  speed       Float?
+  recorded_at DateTime @db.Timestamp()
+  created_at  DateTime @default(now()) @db.Timestamp()
+
+  @@index([task_id])
+  @@index([user_id])
+  @@map("agent_location_history")
+}
+
+// ============================================================
+// EXAM CENTER MANAGEMENT
+// Tracks which schools are designated as exam centers
+// and who is assigned as Center Superintendent
+// ============================================================
+
+/// Exam Center designation.
+/// When a school is selected as an exam center, the headmaster
+/// auto-becomes the Center Superintendent. Admin can override
+/// by assigning a different Teacher/Headmaster via email.
+/// When overridden, the previous CS loses access.
+model ExamCenter {
+  id                String   @id @default(uuid()) @db.Uuid
+  school_id         String   @unique @db.Uuid // One exam center per school
+  superintendent_id String   @unique @db.Uuid // User assigned as CS
+  assigned_by       String   @db.Uuid // Admin who made the assignment
+  is_active         Boolean  @default(true)
+  created_at        DateTime @default(now()) @db.Timestamp()
+  updated_at        DateTime @default(now()) @updatedAt
+
+  school         School @relation(fields: [school_id], references: [id])
+  superintendent User   @relation("CenterSuperintendent", fields: [superintendent_id], references: [id])
+  assigned_admin User   @relation("AssignedByAdmin", fields: [assigned_by], references: [id])
+
+  exam_schedules ExamSchedule[]
+
+  @@index([school_id])
+  @@index([superintendent_id])
+  @@map("exam_centers")
+}
+
+// ============================================================
+// EXAM CENTER TRACKER
+// For Center Superintendents to track question paper events
+// ============================================================
+
+enum ExamTrackerEventType {
+  TREASURY_ARRIVAL // CS at Treasury Office/Bank
+  CUSTODIAN_HANDOVER // Receiving from Custodian
+  OPENING_MORNING // Opening QP - Morning Shift
+  PACKING_MORNING // Packing Answerbooks - Morning
+  DELIVERY_MORNING // Post Office Delivery - Morning
+  OPENING_AFTERNOON // Opening QP - Afternoon Shift
+  PACKING_AFTERNOON // Packing Answerbooks - Afternoon
+  DELIVERY_AFTERNOON // Post Office Delivery - Afternoon
+}
+
+// Exam Tracker Submission by Center Superintendent
+model ExamTrackerEvent {
+  id         String               @id @default(uuid()) @db.Uuid
+  user_id    String               @db.Uuid // Center Superintendent
+  school_id  String               @db.Uuid // Exam Center (School)
+  event_type ExamTrackerEventType
+  exam_date  DateTime             @db.Date // Date of exam
+  shift      String?              @db.VarChar(20) // MORNING/AFTERNOON/GENERAL
+
+  // Evidence
+  image_url  String @db.Text
+  image_hash String @db.VarChar(64)
+
+  // Location
+  latitude  Decimal @db.Decimal(10, 7)
+  longitude Decimal @db.Decimal(10, 7)
+
+  // Timestamps
+  captured_at  DateTime @db.Timestamp() // When photo was taken
+  submitted_at DateTime @default(now()) @db.Timestamp()
+
+  // Status
+  is_verified Boolean   @default(false)
+  verified_by String?   @db.Uuid
+  verified_at DateTime? @db.Timestamp()
+
+  user   User   @relation("TrackerSubmitter", fields: [user_id], references: [id], onDelete: Cascade)
+  school School @relation(fields: [school_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, school_id, event_type, exam_date])
+  @@index([school_id])
+  @@index([exam_date])
+  @@map("exam_tracker_events")
+}
+
+// ============================================================
+// EXAM SCHEDULER
+// Defines exam schedule per date, class, subject, and category
+// Used to determine time windows for QPT tracker events
+// ============================================================
+
+enum SubjectCategory {
+  CORE // Core subject: exam 9:00 AM - 12:00 PM (3 hours)
+  VOCATIONAL // Vocational subject: exam 9:00 AM - 11:00 AM (2 hours)
+}
+
+enum ExamClass {
+  CLASS_10
+  CLASS_12
+}
+
+// ============================================================
+// SUBJECT MANAGEMENT
+// Configurable subjects with class-level associations
+// Managed by Admin/Super Admin from CMS
+// ============================================================
+
+/// Subject entity.
+/// Represents a subject that can be taught at specific class levels.
+/// Subjects are configurable from the Admin CMS and replace all
+/// hardcoded subject lists throughout the application.
+model Subject {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @db.VarChar(150)
+  class_level Int // e.g., 8, 9, 10, 11, 12
+  is_active   Boolean  @default(true)
+  created_at  DateTime @default(now()) @db.Timestamp()
+  updated_at  DateTime @default(now()) @updatedAt
+
+  @@unique([name, class_level]) // No duplicate subject per class
+  @@index([class_level])
+  @@index([is_active])
+  @@map("subjects")
+}
+
+/// Exam Schedule entry.
+/// Each row represents one exam on a specific date for a class/subject.
+/// The subject_category determines exam duration and thereby
+/// the allowed time windows for packing/sealing and delivery events.
+model ExamSchedule {
+  id                     String          @id @default(uuid()) @db.Uuid
+  exam_date              DateTime        @db.Date
+  class                  ExamClass
+  subject                String          @db.VarChar(150) // e.g. "Mathematics", "English"
+  subject_category       SubjectCategory // CORE or VOCATIONAL
+  exam_type              ExamType        @default(REGULAR) // REGULAR or COMPARTMENTAL
+  exam_start_time        String          @db.VarChar(10) // e.g. "09:00" (24h format)
+  exam_end_time          String          @db.VarChar(10) // e.g. "12:00" or "11:00"
+  exam_center_id         String          @db.Uuid
+  compartmental_group_id String?         @db.Uuid // Links morning+afternoon compartmental exam pairs
+  is_active              Boolean         @default(true)
+  created_by             String?         @db.Uuid
+  created_at             DateTime        @default(now()) @db.Timestamp()
+  updated_at             DateTime        @default(now()) @updatedAt
+
+  // Delete related schedules when exam center is deleted
+  exam_center ExamCenter @relation(fields: [exam_center_id], references: [id], onDelete: Cascade)
+
+  @@unique([exam_date, class, subject, exam_center_id])
+  @@index([exam_date])
+  @@index([class])
+  @@index([exam_center_id])
+  @@index([compartmental_group_id])
+  @@map("exam_schedules")
+}
+
+// ============================================================
+// FACULTY ATTENDANCE (Standalone Daily Selfie)
+// SEBA Officers mark attendance with a selfie + GPS location.
+// Not tied to any task — one record per officer per day.
+// ============================================================
+
+model FacultyAttendance {
+  id         String   @id @default(uuid()) @db.Uuid
+  user_id    String   @db.Uuid
+  image_url  String   @db.Text
+  image_hash String   @db.VarChar(64)
+  latitude   Decimal  @db.Decimal(10, 7)
+  longitude  Decimal  @db.Decimal(10, 7)
+  date       DateTime @db.Date // The calendar date (one per day per user)
+  created_at DateTime @default(now()) @db.Timestamp()
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, date]) // One attendance per officer per day
+  @@index([user_id])
+  @@index([date])
+  @@map("faculty_attendances")
+}
