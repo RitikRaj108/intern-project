@@ -173,7 +173,7 @@ export default function Dashboard({
     // Transform role stats for pie chart (excluding ASSISTANT and SUBJECT_COORDINATOR)
     // For CENTER_SUPERINTENDENT, use the actual count of teachers/headmasters flagged as CS
     const rolePieChartData = roleStats
-        ?.filter(r => !['ASSISTANT', 'SUBJECT_COORDINATOR', 'CENTER_SUPERINTENDENT'].includes(r.role))
+        ?.filter(r => !['ASSISTANT', 'SUBJECT_COORDINATOR', 'CENTER_SUPERINTENDENT', 'SEBA_OFFICER'].includes(r.role))
         .map(r => ({
             name: ROLE_LABELS[r.role] || r.role,
             value: r.count,

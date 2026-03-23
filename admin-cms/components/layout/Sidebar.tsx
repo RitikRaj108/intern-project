@@ -13,15 +13,15 @@ import { Home, Users, ClipboardList, PenLine, Calendar, Bell, Target, FileText, 
 const allNavItems = [
     { name: "Home", href: "/dashboard", icon: Home },
     { name: "Users", href: "/users", icon: Users },
-    { name: "Form 6", href: "/form-6", icon: ClipboardList },
+    { name: "Form ", href: "/form-6", icon: ClipboardList },
     { name: "Circulars", href: "/circulars", icon: PenLine },
     { name: "Events", href: "/events", icon: Calendar },
     //   { name: "Tasks", href: "/tasks", icon: CheckSquare },
     { name: "Exam Centers", href: "/exam-centers", icon: School },
     { name: "Exam Scheduler", href: "/exam-scheduler", icon: CalendarClock },
-    { name: "Officer Attendance", href: "/officer-attendance", icon: UserCheck },
+    // { name: "Officer Attendance", href: "/officer-attendance", icon: UserCheck },
     { name: "Notifications", href: "/notifications", icon: Bell },
-    { name: "Audit Logs", href: "/audit-logs", icon: ScrollText },
+    // { name: "Audit Logs", href: "/audit-logs", icon: ScrollText },
     { name: "Helpdesk", href: "/helpdesk", icon: HelpCircle },
 ];
 
@@ -57,7 +57,7 @@ const questionPaperSubItems = [
 // Manage submenu items
 const manageSubItems = [
     { name: 'Schools & Subjects', href: '/manage' },
-    { name: 'Coordinators & Assistants', href: '/manage/coordinators' },
+    // { name: 'Coordinators & Assistants', href: '/manage/coordinators' },
 ];
 
 export default function Sidebar() {

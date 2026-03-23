@@ -314,7 +314,7 @@ async function main() {
 
     // ==================== ADMIN, SUBJECT COORDINATOR, ASSISTANT (KEEP INTACT) ====================
     console.log('Creating Admin, Subject Coordinators, Assistants...');
-    await prisma.user.create({ data: { name: 'Bittu Raja', email: 'bittu-raja@gmail.com', password: password, role: 'ADMIN', is_active: true, phone: '1234567890', gender: 'MALE', profile_image_url: 'https://cloud.appwrite.io/v1/storage/buckets/69713da5003bc351cdad/files/6996d815001151208f52/view?project=69711b25002e71bb9eae&mode=admin', created_at: new Date() } });
+    await prisma.user.create({ data: { name: 'Ritik Raj', email: 'ritik@gmail.com', password: password, role: 'ADMIN', is_active: true, phone: '1234567890', gender: 'MALE', profile_image_url: 'https://cloud.appwrite.io/v1/storage/buckets/69713da5003bc351cdad/files/6996d815001151208f52/view?project=69711b25002e71bb9eae&mode=admin', created_at: new Date() } });
     // Subject Coordinator with assigned subject and class group
     await prisma.user.create({
         data: {

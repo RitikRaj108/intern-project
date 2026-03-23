@@ -115,7 +115,6 @@ const roleLabels: Record<string, string> = {
 const displayRoles = [
   UserRole.HEADMASTER,
   UserRole.TEACHER,
-  UserRole.SEBA_OFFICER,
   UserRole.CENTER_SUPERINTENDENT,
   'TEACHERS_AND_HEADMASTERS',
 ];
